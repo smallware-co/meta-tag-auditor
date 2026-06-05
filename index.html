@@ -1,0 +1,598 @@
+<!--
+  Meta Tag Auditor
+  Built by Jaren Cudilla — https://engineeredai.net
+  Free to use with attribution. Link back to https://engineeredai.net if you share or fork this.
+  Source: https://github.com/smallware-co/meta-tag-auditor
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Meta Tag Auditor — EngineeredAI Tools</title>
+<meta name="description" content="Paste a URL and get a full audit of your title, meta description, OG tags, Twitter card, and canonical. Free, AI-powered, no key required.">
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --amber: #F5A623;
+    --bg: #080808;
+    --bg-card: #0e0e0e;
+    --bg-card-hover: #131313;
+    --bg-input: #0c0c0c;
+    --border: #1c1c1c;
+    --border-mid: #262626;
+    --text: #e2e2e2;
+    --text-mid: #888;
+    --text-dim: #444;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; min-height: 100vh; }
+
+  .nav { position: sticky; top: 0; z-index: 100; display: flex; align-items: center; padding: 0 24px; height: 48px; background: rgba(8,8,8,0.95); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .nav-brand { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.1em; color: var(--text); text-decoration: none; }
+  .nav-brand span { color: var(--amber); }
+  .nav-sep { font-family: var(--mono); color: var(--text-dim); margin: 0 10px; font-size: 12px; }
+  .nav-path { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+  .nav-path span { color: var(--amber); }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .nav-link { font-family: var(--mono); font-size: 11px; color: var(--text-dim); text-decoration: none; transition: color 0.15s; }
+  .nav-link:hover { color: var(--amber); }
+
+  .layout { display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 48px); }
+
+  .panel-left { border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 28px 20px; gap: 20px; }
+  .panel-title { font-family: var(--mono); font-size: 11px; color: var(--amber); letter-spacing: 0.12em; margin-bottom: 4px; }
+  .panel-heading { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--text); line-height: 1.3; margin-bottom: 6px; }
+  .panel-heading em { color: var(--amber); font-style: normal; }
+  .panel-sub { font-size: 12px; color: var(--text-mid); line-height: 1.65; }
+  .divider { height: 1px; background: var(--border); flex-shrink: 0; }
+
+  .field-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; color: var(--text-dim); margin-bottom: 7px; }
+  input[type="url"], input[type="password"], select {
+    width: 100%; background: var(--bg-input); border: 1px solid var(--border-mid); border-radius: 3px;
+    color: var(--text); font-family: var(--mono); font-size: 12px; padding: 10px 12px;
+    outline: none; transition: border-color 0.15s;
+  }
+  input:focus, select:focus { border-color: var(--amber); }
+  input::placeholder { color: var(--text-dim); }
+  select { cursor: pointer; }
+  .key-note { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 6px; line-height: 1.5; }
+  .key-note .ok { color: var(--green); }
+  .key-note a { color: var(--amber); text-decoration: none; }
+
+  .run-btn { width: 100%; background: var(--amber); color: #000; border: none; border-radius: 3px; font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; padding: 12px; cursor: pointer; transition: background 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: auto; }
+  .run-btn:hover { background: #e8971f; }
+  .run-btn:disabled { background: #1e1e1e; color: var(--text-dim); cursor: not-allowed; }
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(0,0,0,0.3); border-top-color: #000; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+  .run-btn.loading .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-msg { font-family: var(--mono); font-size: 11px; color: var(--red); padding: 9px 12px; background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.2); border-radius: 3px; display: none; line-height: 1.5; }
+  .error-msg.visible { display: block; }
+
+  .no-key-note { font-family: var(--mono); font-size: 10px; color: var(--text-dim); line-height: 1.6; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; }
+  .no-key-note a { color: var(--amber); text-decoration: none; }
+
+  /* RIGHT */
+  .panel-right { display: flex; flex-direction: column; overflow: hidden; }
+  .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); padding: 40px; text-align: center; }
+  .empty-icon { font-size: 28px; opacity: 0.2; margin-bottom: 4px; }
+
+  .loading-state { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 40px; }
+  .loading-state.visible { display: flex; }
+  .loading-bar-wrap { width: 200px; height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+  .loading-bar { height: 100%; background: var(--amber); animation: loadBar 1.8s ease-in-out infinite; }
+  @keyframes loadBar { 0%{width:0%;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0%;margin-left:100%} }
+  .loading-label { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+
+  .output-wrap { display: none; flex-direction: column; height: 100%; }
+  .output-wrap.visible { display: flex; }
+
+  .output-toolbar { display: flex; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); gap: 10px; }
+  .output-label { font-family: var(--mono); font-size: 11px; color: var(--amber); letter-spacing: 0.1em; }
+  .output-url { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+  .toolbar-actions { margin-left: auto; display: flex; gap: 6px; }
+  .toolbar-btn { font-family: var(--mono); font-size: 10px; padding: 5px 12px; background: transparent; border: 1px solid var(--border-mid); border-radius: 2px; color: var(--text-dim); cursor: pointer; transition: all 0.15s; }
+  .toolbar-btn:hover { border-color: var(--amber); color: var(--amber); }
+  .toolbar-btn.copied { border-color: var(--green); color: var(--green); }
+
+  /* SCORE BAR */
+  .score-bar { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 16px; }
+  .score-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 0.1em; }
+  .score-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 3px; transition: width 0.8s ease; }
+  .score-fill.good { background: var(--green); }
+  .score-fill.warn { background: var(--yellow); }
+  .score-fill.bad { background: var(--red); }
+  .score-num { font-family: var(--mono); font-size: 14px; font-weight: 600; }
+  .score-num.good { color: var(--green); }
+  .score-num.warn { color: var(--yellow); }
+  .score-num.bad { color: var(--red); }
+
+  .output-body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .output-body::-webkit-scrollbar { width: 4px; }
+  .output-body::-webkit-scrollbar-thumb { background: var(--border-mid); border-radius: 2px; }
+
+  /* AUDIT ITEM */
+  .audit-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; animation: fadeUp 0.25s ease both; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .audit-item:nth-child(1){animation-delay:0.03s}
+  .audit-item:nth-child(2){animation-delay:0.06s}
+  .audit-item:nth-child(3){animation-delay:0.09s}
+  .audit-item:nth-child(4){animation-delay:0.12s}
+  .audit-item:nth-child(5){animation-delay:0.15s}
+  .audit-item:nth-child(6){animation-delay:0.18s}
+  .audit-item:nth-child(7){animation-delay:0.21s}
+  .audit-item:nth-child(8){animation-delay:0.24s}
+
+  .audit-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
+  .audit-header:hover { background: var(--bg-card-hover); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-dot.pass { background: var(--green); }
+  .status-dot.warn { background: var(--yellow); }
+  .status-dot.fail { background: var(--red); }
+  .status-dot.missing { background: var(--text-dim); }
+  .audit-name { font-family: var(--mono); font-size: 11px; color: var(--text); font-weight: 500; flex: 1; }
+  .audit-status-badge { font-family: var(--mono); font-size: 9px; padding: 2px 7px; border-radius: 2px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .badge-pass { background: rgba(74,222,128,0.08); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .badge-warn { background: rgba(251,191,36,0.08); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+  .badge-fail { background: rgba(248,113,113,0.08); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .badge-missing { background: rgba(255,255,255,0.04); color: var(--text-dim); border: 1px solid var(--border); }
+
+  .audit-body { padding: 0 14px 14px; border-top: 1px solid var(--border); display: none; }
+  .audit-body.open { display: block; }
+  .audit-current { font-family: var(--mono); font-size: 11px; color: var(--text-mid); background: #0a0a0a; border: 1px solid var(--border); border-radius: 2px; padding: 8px 10px; margin: 10px 0 8px; line-height: 1.6; word-break: break-word; }
+  .audit-current .label { color: var(--text-dim); font-size: 10px; display: block; margin-bottom: 3px; }
+  .audit-issue { font-size: 12px; color: var(--text-mid); margin-bottom: 6px; }
+  .audit-fix { font-size: 12px; color: var(--green); padding: 8px 10px; background: rgba(74,222,128,0.04); border: 1px solid rgba(74,222,128,0.12); border-radius: 2px; line-height: 1.5; }
+  .audit-fix .fix-label { font-family: var(--mono); font-size: 9px; color: var(--green); letter-spacing: 0.08em; display: block; margin-bottom: 4px; }
+  .char-count { font-family: var(--mono); font-size: 10px; margin-top: 4px; }
+  .char-count.ok { color: var(--green); }
+  .char-count.warn { color: var(--yellow); }
+  .char-count.bad { color: var(--red); }
+
+  /* SERP PREVIEW */
+  .serp-preview { margin: 12px 0; padding: 14px; background: #fff; border-radius: 4px; }
+  .serp-url { font-size: 12px; color: #006621; margin-bottom: 2px; font-family: Arial, sans-serif; }
+  .serp-title { font-size: 18px; color: #1a0dab; line-height: 1.3; margin-bottom: 4px; font-family: Arial, sans-serif; cursor: pointer; }
+  .serp-title:hover { text-decoration: underline; }
+  .serp-desc { font-size: 13px; color: #545454; font-family: Arial, sans-serif; line-height: 1.4; }
+  .serp-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 0.1em; margin-bottom: 6px; }
+
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="https://engineeredai.net" class="nav-brand">ENGINEERED<span>AI</span></a>
+  <span class="nav-sep">//</span>
+  <span class="nav-path">tools <span>/ meta-tag-auditor</span></span>
+  <div class="nav-right">
+    <a href="https://engineeredai.net/tools" class="nav-link">← all tools</a>
+    <a href="https://github.com/smallware-co/meta-tag-auditor" target="_blank" rel="noopener" class="nav-link">github ↗</a>
+  </div>
+</nav>
+
+<div class="layout">
+  <div class="panel-left">
+    <div>
+      <div class="panel-title">// meta-tag-auditor</div>
+      <div class="panel-heading">URL in.<br><em>Issues out.</em></div>
+      <p class="panel-sub">Paste any URL. Get a full audit of your title tag, meta description, Open Graph, Twitter Card, canonical, and robots tags — with fixes for every issue found.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="field-label">URL TO AUDIT</div>
+      <input type="url" id="auditUrl" placeholder="https://yoursite.com/your-post">
+    </div>
+
+    <div>
+      <div class="field-label" style="margin-bottom:8px;">🔒 API KEY <span style="color:var(--text-dim);font-size:9px;">— optional, improves fix suggestions</span></div>
+      <input type="password" id="apiKey" placeholder="Gemini / OpenAI / Anthropic key (optional)">
+      <div class="key-note" id="keyNote">
+        Without a key, audit runs on extracted data only. With a key, you get AI-generated fix suggestions.<br>
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Get a free Gemini key →</a>
+      </div>
+      <select id="provider" style="margin-top:8px;">
+        <option value="gemini">Gemini (Google)</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic (Claude)</option>
+      </select>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <button class="run-btn" id="runBtn" onclick="runAudit()">
+      <div class="spinner"></div>
+      <span id="runBtnText">Audit Page →</span>
+    </button>
+  </div>
+
+  <div class="panel-right">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">◧</div>
+      <p style="color:var(--text-mid);font-size:13px;">Your audit will appear here.</p>
+      <p>Paste a URL and hit <span style="color:var(--amber);">Audit Page →</span></p>
+    </div>
+
+    <div class="loading-state" id="loadingState">
+      <div class="loading-bar-wrap"><div class="loading-bar"></div></div>
+      <div class="loading-label" id="loadingLabel">// fetching page...</div>
+    </div>
+
+    <div class="output-wrap" id="outputWrap">
+      <div class="output-toolbar">
+        <span class="output-label">// audit report</span>
+        <span class="output-url" id="outputUrl"></span>
+        <div class="toolbar-actions">
+          <button class="toolbar-btn" onclick="copyReport()">copy report</button>
+          <button class="toolbar-btn" onclick="resetAudit()">new audit</button>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label">SEO SCORE</span>
+        <div class="score-track"><div class="score-fill" id="scoreFill" style="width:0%"></div></div>
+        <span class="score-num" id="scoreNum">0</span>
+      </div>
+      <div class="output-body" id="outputBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const savedKey = localStorage.getItem('sw_api_key');
+  const savedProvider = localStorage.getItem('sw_provider');
+  if (savedKey) { document.getElementById('apiKey').value = savedKey; }
+  if (savedProvider) document.getElementById('provider').value = savedProvider;
+  document.getElementById('apiKey').addEventListener('input', () => {
+    const v = document.getElementById('apiKey').value.trim();
+    if (v.length > 10) localStorage.setItem('sw_api_key', v);
+  });
+  document.getElementById('provider').addEventListener('change', () => localStorage.setItem('sw_provider', document.getElementById('provider').value));
+
+  function showError(msg) { const e = document.getElementById('errorMsg'); e.textContent = msg; e.classList.add('visible'); }
+  function hideError() { document.getElementById('errorMsg').classList.remove('visible'); }
+  function setLoading(on, msg) {
+    document.getElementById('runBtn').disabled = on;
+    document.getElementById('runBtn').classList.toggle('loading', on);
+    document.getElementById('runBtnText').textContent = on ? 'Auditing...' : 'Audit Page →';
+    document.getElementById('emptyState').style.display = on ? 'none' : 'flex';
+    document.getElementById('loadingState').classList.toggle('visible', on);
+    if (msg) document.getElementById('loadingLabel').textContent = msg;
+  }
+
+  function toggleAuditBody(header) {
+    const body = header.nextElementSibling;
+    body.classList.toggle('open');
+  }
+
+  async function fetchPageMeta(url) {
+    // Use allorigins proxy to fetch page HTML
+    const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+    const res = await fetch(proxy);
+    if (!res.ok) throw new Error('Could not fetch page. Check the URL and try again.');
+    const data = await res.json();
+    if (!data.contents) throw new Error('No content returned from URL.');
+    return data.contents;
+  }
+
+  function extractMeta(html) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    const get = (sel) => doc.querySelector(sel)?.getAttribute('content') || '';
+    const getAttr = (sel, attr) => doc.querySelector(sel)?.getAttribute(attr) || '';
+    return {
+      title: doc.title || '',
+      metaDesc: get('meta[name="description"]'),
+      canonical: getAttr('link[rel="canonical"]', 'href'),
+      robots: get('meta[name="robots"]'),
+      ogTitle: get('meta[property="og:title"]'),
+      ogDesc: get('meta[property="og:description"]'),
+      ogImage: get('meta[property="og:image"]'),
+      ogUrl: get('meta[property="og:url"]'),
+      ogType: get('meta[property="og:type"]'),
+      twCard: get('meta[name="twitter:card"]'),
+      twTitle: get('meta[name="twitter:title"]'),
+      twDesc: get('meta[name="twitter:description"]'),
+      h1: doc.querySelector('h1')?.textContent?.trim() || '',
+      lang: doc.documentElement.getAttribute('lang') || '',
+    };
+  }
+
+  function auditMeta(meta, url) {
+    const checks = [];
+    let score = 0;
+    const total = 10;
+
+    // Title
+    const tLen = meta.title.length;
+    if (!meta.title) {
+      checks.push({ name: 'Title Tag', status: 'fail', current: '', issue: 'No title tag found.', fix: 'Add a descriptive title tag between 50-60 characters.' });
+    } else if (tLen < 30) {
+      checks.push({ name: 'Title Tag', status: 'warn', current: meta.title, charCount: tLen, charNote: 'Too short — aim for 50-60 characters.', issue: 'Title is too short to be descriptive.', fix: `Expand your title to 50-60 characters. Current: ${tLen} chars.` });
+      score += 0.5;
+    } else if (tLen > 60) {
+      checks.push({ name: 'Title Tag', status: 'warn', current: meta.title, charCount: tLen, charNote: `Too long — ${tLen - 60} chars over limit.`, issue: 'Title may be truncated in search results.', fix: `Shorten to under 60 characters. Current: ${tLen} chars.` });
+      score += 0.5;
+    } else {
+      checks.push({ name: 'Title Tag', status: 'pass', current: meta.title, charCount: tLen, charNote: `Good length — ${tLen} chars.` });
+      score += 1;
+    }
+
+    // Meta Description
+    const dLen = meta.metaDesc.length;
+    if (!meta.metaDesc) {
+      checks.push({ name: 'Meta Description', status: 'fail', current: '', issue: 'No meta description found.', fix: 'Add a meta description between 150-160 characters that summarizes the page and includes a call to action.' });
+    } else if (dLen < 120) {
+      checks.push({ name: 'Meta Description', status: 'warn', current: meta.metaDesc, charCount: dLen, charNote: 'Too short — aim for 150-160 characters.', issue: 'Description is too short.', fix: `Expand to 150-160 characters. Current: ${dLen} chars.` });
+      score += 0.5;
+    } else if (dLen > 160) {
+      checks.push({ name: 'Meta Description', status: 'warn', current: meta.metaDesc, charCount: dLen, charNote: `Too long — ${dLen - 160} chars over.`, issue: 'Description will be truncated in search results.', fix: `Trim to under 160 characters. Current: ${dLen} chars.` });
+      score += 0.5;
+    } else {
+      checks.push({ name: 'Meta Description', status: 'pass', current: meta.metaDesc, charCount: dLen, charNote: `Good length — ${dLen} chars.` });
+      score += 1;
+    }
+
+    // Canonical
+    if (!meta.canonical) {
+      checks.push({ name: 'Canonical URL', status: 'warn', current: '', issue: 'No canonical tag found.', fix: 'Add <link rel="canonical" href="YOUR-URL"> to prevent duplicate content issues.' });
+      score += 0.5;
+    } else {
+      checks.push({ name: 'Canonical URL', status: 'pass', current: meta.canonical });
+      score += 1;
+    }
+
+    // H1
+    if (!meta.h1) {
+      checks.push({ name: 'H1 Tag', status: 'fail', current: '', issue: 'No H1 tag found on the page.', fix: 'Add a single H1 tag that includes your primary keyword.' });
+    } else {
+      checks.push({ name: 'H1 Tag', status: 'pass', current: meta.h1 });
+      score += 1;
+    }
+
+    // OG Title
+    if (!meta.ogTitle) {
+      checks.push({ name: 'OG Title', status: 'missing', current: '', issue: 'No og:title found.', fix: 'Add <meta property="og:title" content="YOUR TITLE"> for better social sharing.' });
+    } else {
+      checks.push({ name: 'OG Title', status: 'pass', current: meta.ogTitle });
+      score += 1;
+    }
+
+    // OG Description
+    if (!meta.ogDesc) {
+      checks.push({ name: 'OG Description', status: 'missing', current: '', issue: 'No og:description found.', fix: 'Add <meta property="og:description" content="YOUR DESC"> for social previews.' });
+    } else {
+      checks.push({ name: 'OG Description', status: 'pass', current: meta.ogDesc });
+      score += 1;
+    }
+
+    // OG Image
+    if (!meta.ogImage) {
+      checks.push({ name: 'OG Image', status: 'fail', current: '', issue: 'No og:image found. Posts shared without an image get significantly less engagement.', fix: 'Add <meta property="og:image" content="YOUR-IMAGE-URL"> — use 1200x630px image.' });
+    } else {
+      checks.push({ name: 'OG Image', status: 'pass', current: meta.ogImage });
+      score += 1;
+    }
+
+    // Twitter Card
+    if (!meta.twCard) {
+      checks.push({ name: 'Twitter Card', status: 'missing', current: '', issue: 'No twitter:card found.', fix: 'Add <meta name="twitter:card" content="summary_large_image"> for rich Twitter previews.' });
+    } else {
+      checks.push({ name: 'Twitter Card', status: 'pass', current: meta.twCard });
+      score += 1;
+    }
+
+    // Lang
+    if (!meta.lang) {
+      checks.push({ name: 'HTML Lang Attribute', status: 'warn', current: '', issue: 'No lang attribute on <html> tag.', fix: 'Add lang="en" (or your language code) to the <html> tag for accessibility and SEO.' });
+      score += 0.5;
+    } else {
+      checks.push({ name: 'HTML Lang Attribute', status: 'pass', current: meta.lang });
+      score += 1;
+    }
+
+    // Robots
+    if (meta.robots && (meta.robots.includes('noindex') || meta.robots.includes('nofollow'))) {
+      checks.push({ name: 'Robots Meta', status: 'fail', current: meta.robots, issue: `Page is set to "${meta.robots}" — Google will not index or follow this page.`, fix: 'Remove the robots meta tag or change to "index, follow" if you want this page indexed.' });
+    } else {
+      checks.push({ name: 'Robots Meta', status: 'pass', current: meta.robots || 'index, follow (default)' });
+      score += 1;
+    }
+
+    const pct = Math.round((score / total) * 100);
+    return { checks, score: pct, meta };
+  }
+
+  async function callAI(key, provider, prompt) {
+    if (provider === 'gemini') {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      if (!res.ok) throw new Error('Gemini error');
+      const d = await res.json(); return d.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else if (provider === 'openai') {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+        body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: prompt }], max_tokens: 1500 })
+      });
+      if (!res.ok) throw new Error('OpenAI error');
+      const d = await res.json(); return d.choices?.[0]?.message?.content || '';
+    } else {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 1500, messages: [{ role: 'user', content: prompt }] })
+      });
+      if (!res.ok) throw new Error('Anthropic error');
+      const d = await res.json(); return d.content?.[0]?.text || '';
+    }
+  }
+
+  async function runAudit() {
+    hideError();
+    const url = document.getElementById('auditUrl').value.trim();
+    const key = document.getElementById('apiKey').value.trim();
+    const provider = document.getElementById('provider').value;
+    if (!url) { showError('Enter a URL to audit.'); return; }
+
+    setLoading(true, '// fetching page...');
+    document.getElementById('outputWrap').classList.remove('visible');
+
+    try {
+      const html = await fetchPageMeta(url);
+      setLoading(true, '// extracting meta tags...');
+      const meta = extractMeta(html);
+      const { checks, score } = auditMeta(meta, url);
+
+      let aiSuggestions = null;
+      if (key) {
+        setLoading(true, '// generating AI fix suggestions...');
+        const issues = checks.filter(c => c.status !== 'pass');
+        if (issues.length > 0) {
+          try {
+            const prompt = `You are an SEO expert. For this page at ${url}, generate improved meta tags based on these issues:
+
+Title: "${meta.title}"
+Description: "${meta.metaDesc}"
+H1: "${meta.h1}"
+
+Issues found: ${issues.map(i => i.name + ': ' + i.issue).join('; ')}
+
+Return ONLY a JSON object — no markdown, no backticks:
+{
+  "suggested_title": "optimized title 50-60 chars",
+  "suggested_description": "optimized description 150-160 chars",
+  "suggested_og_title": "og title",
+  "suggested_og_description": "og description"
+}`;
+            const raw = await callAI(key, provider, prompt);
+            aiSuggestions = JSON.parse(raw.replace(/```json|```/g,'').trim());
+          } catch(e) { /* AI suggestions optional, silently fail */ }
+        }
+      }
+
+      setLoading(false);
+      renderAudit(url, checks, score, meta, aiSuggestions);
+    } catch(err) {
+      setLoading(false);
+      document.getElementById('emptyState').style.display = 'flex';
+      showError(err.message);
+    }
+  }
+
+  function renderAudit(url, checks, score, meta, aiSuggestions) {
+    document.getElementById('outputUrl').textContent = new URL(url.startsWith('http') ? url : 'https://'+url).hostname;
+
+    // Score
+    const scoreClass = score >= 80 ? 'good' : score >= 50 ? 'warn' : 'bad';
+    const scoreFill = document.getElementById('scoreFill');
+    const scoreNum = document.getElementById('scoreNum');
+    scoreFill.className = `score-fill ${scoreClass}`;
+    scoreNum.className = `score-num ${scoreClass}`;
+    setTimeout(() => { scoreFill.style.width = score + '%'; scoreNum.textContent = score + '/100'; }, 100);
+
+    // SERP preview
+    let serpHtml = '';
+    if (meta.title || meta.metaDesc) {
+      const displayUrl = url.replace(/^https?:\/\//, '').slice(0, 50);
+      serpHtml = `
+        <div class="audit-item">
+          <div class="audit-header" onclick="toggleAuditBody(this)">
+            <div class="status-dot pass"></div>
+            <span class="audit-name">SERP Preview</span>
+            <span class="audit-status-badge badge-pass">preview</span>
+          </div>
+          <div class="audit-body">
+            <div class="serp-label">// how this page may appear in Google</div>
+            <div class="serp-preview">
+              <div class="serp-url">${displayUrl}</div>
+              <div class="serp-title">${meta.title || 'No title'}</div>
+              <div class="serp-desc">${meta.metaDesc || 'No description — Google will pull text from the page.'}</div>
+            </div>
+            ${aiSuggestions ? `
+            <div class="serp-label" style="margin-top:12px;">// AI-suggested improvement</div>
+            <div class="serp-preview">
+              <div class="serp-url">${displayUrl}</div>
+              <div class="serp-title">${aiSuggestions.suggested_title || meta.title}</div>
+              <div class="serp-desc">${aiSuggestions.suggested_description || meta.metaDesc}</div>
+            </div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    const statusBadge = (s) => {
+      if (s === 'pass') return '<span class="audit-status-badge badge-pass">pass</span>';
+      if (s === 'warn') return '<span class="audit-status-badge badge-warn">warning</span>';
+      if (s === 'fail') return '<span class="audit-status-badge badge-fail">fail</span>';
+      return '<span class="audit-status-badge badge-missing">missing</span>';
+    };
+
+    const checkCards = checks.map(c => {
+      const charHtml = c.charCount ? `<div class="char-count ${c.charCount >= 50 && c.charCount <= 160 ? 'ok' : c.charCount < 30 ? 'bad' : 'warn'}">${c.charCount} characters ${c.charNote || ''}</div>` : '';
+      const autoOpen = c.status !== 'pass' ? 'open' : '';
+      return `<div class="audit-item">
+        <div class="audit-header" onclick="toggleAuditBody(this)">
+          <div class="status-dot ${c.status}"></div>
+          <span class="audit-name">${c.name}</span>
+          ${statusBadge(c.status)}
+        </div>
+        <div class="audit-body ${autoOpen}">
+          ${c.current ? `<div class="audit-current"><span class="label">current value</span>${c.current}</div>${charHtml}` : ''}
+          ${c.issue ? `<div class="audit-issue">⚠ ${c.issue}</div>` : ''}
+          ${c.fix ? `<div class="audit-fix"><span class="fix-label">// recommended fix</span>${c.fix}</div>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+
+    document.getElementById('outputBody').innerHTML = serpHtml + checkCards;
+    window._lastAudit = { url, checks, score, meta, aiSuggestions };
+    document.getElementById('outputWrap').classList.add('visible');
+    document.getElementById('emptyState').style.display = 'none';
+  }
+
+  function copyReport() {
+    if (!window._lastAudit) return;
+    const { url, checks, score } = window._lastAudit;
+    let text = `META TAG AUDIT REPORT\n${url}\nScore: ${score}/100\n${'='.repeat(50)}\n\n`;
+    checks.forEach(c => {
+      text += `[${c.status.toUpperCase()}] ${c.name}\n`;
+      if (c.current) text += `  Current: ${c.current}\n`;
+      if (c.issue) text += `  Issue: ${c.issue}\n`;
+      if (c.fix) text += `  Fix: ${c.fix}\n`;
+      text += '\n';
+    });
+    text += `---\nGenerated by meta-tag-auditor | engineeredai.net/tools`;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.querySelector('.toolbar-btn');
+      btn.textContent = 'copied ✓'; btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'copy report'; btn.classList.remove('copied'); }, 2000);
+    });
+  }
+
+  function resetAudit() {
+    document.getElementById('outputWrap').classList.remove('visible');
+    document.getElementById('emptyState').style.display = 'flex';
+    document.getElementById('auditUrl').value = '';
+    window._lastAudit = null;
+  }
+
+  document.getElementById('auditUrl').addEventListener('keydown', e => { if (e.key === 'Enter') runAudit(); });
+</script>
+</body>
+</html>
